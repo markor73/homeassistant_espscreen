@@ -2,7 +2,9 @@
 # ESP Screens - Custom ESP32 D1 Mini (Doppio Bus SPI)
 ############################################################
 esphome:
-  min_version: 2026.6.2
+  #min_version: 2026.6.2
+  min_version: 2026.9.0
+  
 
 packages:
   build: !include ../hardware/esp-idf.yaml
