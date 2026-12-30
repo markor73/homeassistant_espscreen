@@ -175,7 +175,13 @@ the add-on and the editor offer a module's options only on boards that have it.
 - **sections** (full): sections on a page, blocks of cells with a title, an icon, a panel and a summary (docs/PAGES.md
   "Sections", `module_sections.h`, with the pure `section_layout.h` beside it). Its screens say `sections` in their
   hello and ESP Screens sends them each page's sections and their summaries (`sums`); the editor offers sections where
-  `boards.json` lists the module, and lite gets the same tiles in the same cells without them.
+  `boards.json` lists the module, and lite gets the same tiles in the same cells without them. The console and the widget
+  column are sections of a kind (`spot_view.cpp`, `spot_modes.cpp`, docs/PAGES.md "The console and the widget column"),
+  so lite has neither.
+- **takeover** (full): a plugin's tile over the whole page that draws behind the bars too (docs/PLUGINS.md "Takeover",
+  `module_takeover.h`), and a media player that does the same with its cover (docs/MEDIA_SHOW.md, `media_show.h`,
+  `media_show_lvgl.h`). It trades the bars' looks as sections does, so it is never built without that module. Its
+  screens say `takeover` in their hello, and `media_takeover` where the glass is not of ink.
 - **saver_menu** (full): the screensaver's card on the settings page, under Standby & night: Show in standby, the step
   it shows first and the face of each step that has more than one (docs/SCREENSAVER.md, "On the screen itself",
   `module_saver_menu.cpp` with its header, the pure `saver_menu.h` beside it). It adds its rows to the part through

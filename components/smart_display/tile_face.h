@@ -48,8 +48,11 @@ enum class Drawn : uint8_t {
   TALL,
   MEDIA,
   MEDIA_LARGE,
+  MEDIA_SHOW,  // over the whole page, with its cover to the glass's edges (media_show_lvgl.h)
   FAVORITE,
   COVER_TILT,
+  // A tile on the console or in the widget column (spot_view.h).
+  SPOT,
 };
 
 // Its name in the log and in the editor's report of a page.
@@ -80,8 +83,10 @@ inline const char *name_of(Drawn drawn) {
     case Drawn::TALL: return "tall";
     case Drawn::MEDIA: return "media";
     case Drawn::MEDIA_LARGE: return "media_large";
+    case Drawn::MEDIA_SHOW: return "media_show";
     case Drawn::FAVORITE: return "favorite";
     case Drawn::COVER_TILT: return "cover_tilt";
+    case Drawn::SPOT: return "spot";
   }
   return "";
 }

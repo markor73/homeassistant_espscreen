@@ -30,6 +30,9 @@ export type TileOptions = {
   plugin?: Record<string, PluginValue>;
   // The entity a plugin tile belongs to, when its manifest names a domain (`entity`).
   plugin_entity?: string;
+  // `false`: over the whole page it does not take the page over, which a player does by itself (docs/MEDIA_SHOW.md) and a
+  // plugin's tile where its plugin can (docs/PLUGINS.md "Takeover").
+  takeover?: boolean;
   display?: string;
   size?: string;
   controls?: string;
@@ -165,7 +168,9 @@ export type PageTile = {
     // A sensor's meter (firmware 0.56.0): TileOptions' meter, min, max, segments, colors and thresholds.
     meterStyle?: string; meterMin?: number; meterMax?: number; meterSegments?: number; meterColors?: string[]; meterThresholds?: number[];
     // How a cover is drawn: TileOptions' cover_kind, closes, cover_look and fabric.
-    coverKind?: string; coverCloses?: string; coverLook?: string; coverFabric?: string };
+    coverKind?: string; coverCloses?: string; coverLook?: string; coverFabric?: string;
+    // A plugin's tile over the whole page that does not take the page over: TileOptions' takeover.
+    takeover?: boolean };
   interaction: { tap?: string; inline?: string; controls?: string; action?: TileOptions["action"]; guard?: string; play?: FavoritePlay; speaker?: string; shuffle?: string; repeat?: string; tilt_open?: string;
     presets?: LightPreset[]; preset_levels?: boolean; button?: ButtonOptions; camera?: CameraControls };
   children?: ChildTile[];
@@ -190,7 +195,10 @@ export type Page = {
 // A section's block on its page's grid; it holds no tiles of its own. `summary`: an entity whose state the section's
 // band shows at its right end.
 export type Section = {
-  id: string; title: string; icon?: string; summary?: string;
+  id: string; title?: string; icon?: string; summary?: string;
+  // One of the page's own two places instead of a titled section (model/places.ts): the console at the top or the widget
+  // column at the left. It has no title; `light` is a console that is light instead of dark.
+  place?: "console" | "widgets"; light?: boolean;
   // The panel in the page's opposite colour, so the section stands out (off unless chosen); with `contrastTiles` the
   // whole section is a piece of the other look, its tiles' cards too.
   contrast?: boolean; contrastTiles?: boolean;
@@ -199,7 +207,7 @@ export type Section = {
 // A section as the editor's slot view sees it (projectLayout): its page and its block in the page's cells, and every
 // field a section has. Made from Section, so a field added there is here too (model/pages.ts blockOfSection and
 // sectionOfBlock are the one way from one to the other).
-export type SectionBlock = Omit<Section, "placement"> & Section["placement"] & { page: number };
+export type SectionBlock = Omit<Section, "placement" | "title"> & Section["placement"] & { page: number; title: string };
 export type PageLayout = { title: string; homePageId: string; pages: Page[] };
 export type PageWorkspace = { revision: string; positions: Record<string, { x: number; y: number }> };
 export type PageDocument = {
@@ -281,6 +289,12 @@ export type BoardCatalog = {
   settings?: string[];
   // Its own steps beyond its firmware (boards.yaml `steps`, docs/BOARD_STEPS.md), as the catalog lists them.
   steps?: { id: string; kind: string }[];
+  // A board someone added themselves (docs/OWN_BOARDS.md): what its maker says of it.
+  own?: OwnBoard;
+};
+export type OwnBoard = {
+  key: string; maker: string; version: string; link: string | null; source: "link" | "branch" | "folder" | "file";
+  works: string[]; does_not_work: string[]; not_tested: string[];
 };
 // A step of a screen's board (docs/BOARD_STEPS.md, the add-on's board_steps.view): what it is, how far it is for this
 // screen (open, put off, done, or done with something older than the app has), what the screen found of it, and what
@@ -292,6 +306,8 @@ export type ChipFirmwareStep = BoardStep & {
   kind: "chip_firmware"; chip: string; version: string; size: number; file: string; download: string;
   usb: { vendor: number; product: number }[]; drive: string;
 };
+// The kind plug_sensor: a loose sensor from the screen's box into its port. `found` is what the screen says of it.
+export type PlugSensorStep = BoardStep & { kind: "plug_sensor"; found: "" | "found" | "missing" | "other_port" };
 export type BoardChoice = BoardCatalog & {
   square: boolean; orientations: Partial<Record<Orientation, BoardOrientation>>;
   width: number; height: number; dpi: number; look?: string; camera: boolean; dimmable: boolean; can_standby: boolean;
@@ -377,6 +393,8 @@ export type Screen = {
   hang?: "landscape" | "portrait" | null;
   tile_sizes?: string[];
   page_capability?: "ready" | "update_screen" | "offline";
+  // Its Wi-Fi (screen_link.py): the signal in dBm and bars, how often it fell away in a day, and what of it lasts.
+  link?: { signal: number | null; bars: number; falls: number; trouble: "weak" | "falls" | null } | null;
   // Home Assistant ignores its taps: it may not perform actions (app 0.4.63, the ESPHome integration's own repair issue).
   actions_blocked?: boolean;
   page_last_capability?: "ready" | "update_screen" | null;
@@ -431,7 +449,11 @@ export type Screen = {
     inks?: number } | null;
   // Sections on a page (docs/PAGES.md "Sections"): its board has the module (the full tier), and its own hello says it
   // draws them now (an older firmware does not, and gets the same tiles without them).
-  sections?: boolean; sections_drawn?: boolean;
+  sections?: boolean; sections_drawn?: boolean; places_drawn?: boolean;
+  // A plugin's tile over the whole page may take the page over (module takeover): its board can, and it does so now.
+  takeover?: boolean; takeover_drawn?: boolean;
+  // A media player over the whole page that does the same (docs/MEDIA_SHOW.md).
+  media_takeover?: boolean; media_takeover_drawn?: boolean;
   // Which way it was built to hang (app 0.2.107): a screen standing up has another canvas and another grid, and
   // while it is offline only the YAML of its own profile says so.
   orientation?: Orientation;
@@ -568,7 +590,8 @@ export type Inventory = {
   trackers?: Entity[];
   // `seen`: Home Assistant found it on the network, waiting to be paired (app 0.4.32). `pairing`: the app adds it itself
   // (app 0.4.73), `failed` when Home Assistant asked something only the person can answer.
-  pending?: { friendly: string; file: string; node?: string; installed?: boolean; downloaded?: boolean; api_key?: string; seen?: boolean; pairing?: "adding" | "failed" | null }[];
+  pending?: { friendly: string; file: string; node?: string; installed?: boolean; downloaded?: boolean; api_key?: string; seen?: boolean; pairing?: "adding" | "failed" | null;
+    reached?: "made" | "tried" | "downloaded" | "installed" | null; override?: boolean }[];
   // `channel`: the branch the screens build from, when the app was added from this repository (docs/RELEASING.md).
   // `reinstallable`: on the dev channel, how many screens Reinstall all from dev builds again (Updater.reinstallable).
   updates?: { target: string; busy?: boolean | string | null; pending?: number; auto?: boolean;
